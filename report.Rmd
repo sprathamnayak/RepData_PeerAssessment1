@@ -1,0 +1,101 @@
+---
+title: "Reproducible Research - Peer Assessment 1"
+output: html_document
+---
+
+## Loading and preprocessing the data
+
+```{r}
+activity <- read.csv("activity.csv")
+activity$date <- as.Date(activity$date)
+```
+
+## What is mean total number of steps taken per day?
+
+```{r}
+steps_per_day <- aggregate(steps ~ date, data = activity, sum, na.rm = TRUE)
+
+hist(steps_per_day$steps,
+     main = "Total Steps Per Day",
+     xlab = "Total Steps",
+     breaks = 20)
+
+mean_steps <- mean(steps_per_day$steps)
+median_steps <- median(steps_per_day$steps)
+
+mean_steps
+median_steps
+```
+
+The mean total number of steps per day is `r
+round(mean_steps, 2)` and the median is `r median_steps`.
+## What is the average daily activity pattern?
+
+```{r}
+avg_interval <- aggregate(steps ~ interval, data = activity, mean, na.rm = TRUE)
+
+plot(avg_interval$interval,
+     avg_interval$steps,
+     type = "l",
+     xlab = "5-minute Interval",
+     ylab = "Average Number of Steps",
+     main = "Average Daily Activity Pattern")
+```
+```{r}
+max_interval <- avg_interval[which.max(avg_interval$steps), ]
+max_interval
+```
+## Imputing missing values
+
+```{r}
+activity_imputed <- activity
+
+# interval -> mean steps
+interval_means <- avg_interval$steps
+names(interval_means) <- avg_interval$interval
+
+# index of NA rows
+na_idx <- is.na(activity_imputed$steps)
+
+# replace NA using interval mean
+activity_imputed$steps[na_idx] <- interval_means[as.character(activity_imputed$interval[na_idx])]
+
+# check
+sum(is.na(activity_imputed$steps))
+```
+```{r}
+steps_per_day_imp <- aggregate(steps ~ date, data = activity_imputed, sum)
+
+
+hist(steps_per_day_imp$steps,
+     main = "Total Steps Per Day (After Imputation)",
+     xlab = "Total Steps",
+     breaks = 20)
+
+mean_imp <- mean(steps_per_day_imp$steps)
+median_imp <- median(steps_per_day_imp$steps)
+
+mean_imp
+median_imp
+```
+```{r}
+activity_imputed$day_type <- ifelse(
+  weekdays(activity_imputed$date) %in% c("Saturday", "Sunday"),
+  "weekend",
+  "weekday"
+)
+activity_imputed$day_type <- factor(activity_imputed$day_type)
+table(activity_imputed$day_type)
+avg_daytype <- aggregate(steps ~ interval + day_type, data = activity_imputed, mean)
+```
+```{r}
+library(lattice)
+
+xyplot(steps ~ interval | day_type,
+       data = avg_daytype,
+       type = "l",
+       layout = c(1, 2),
+       xlab = "Interval",
+       ylab = "Number of steps",
+       main = "Average Steps per Interval: Weekday vs Weekend")
+```
